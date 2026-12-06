@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { marked } from 'marked';
 import * as RN from 'react-native';
+import { withBlankLines } from './blankLines';
 import { fileNameFromTitle, toPlainText } from './markdown';
 
 /**
@@ -13,10 +13,10 @@ const clipboard = () => (RN as unknown as { Clipboard: { setString: (s: string) 
 export type CopyFormat = 'md' | 'text' | 'html';
 
 const htmlOf = (title: string, md: string) =>
-  `<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/</g, '&lt;')}</title></head><body>${marked.parse(md, { async: false })}</body></html>`;
+  `<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/</g, '&lt;')}</title></head><body>${withBlankLines(md)}</body></html>`;
 
 export function copyNote(md: string, format: CopyFormat) {
-  clipboard().setString(format === 'md' ? md : format === 'text' ? toPlainText(md) : (marked.parse(md, { async: false }) as string));
+  clipboard().setString(format === 'md' ? md : format === 'text' ? toPlainText(md) : withBlankLines(md));
 }
 
 /** Text to the clipboard (a table copied from its menu). */
