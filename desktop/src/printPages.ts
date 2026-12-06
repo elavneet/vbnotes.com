@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { create } from 'zustand';
 import { fileUrl } from './host';
+import { BLANK_LINE } from '@/utils/blankLines';
 import { NOTE_CSS, PAGE_MARGIN, PRINT_CSS, noteHtml } from './noteExport';
 
 /**
@@ -105,7 +106,8 @@ function piecesOf(box: HTMLElement, pageH: number): Piece[] {
   const walk = (el: Element, part: number) => {
     for (const child of el.childNodes) {
       if (child instanceof Text) {
-        if (!child.data.trim()) continue;
+        // An empty line of the note is a line too: a no-break space with nothing else.
+        if (!/[^ \t\n\r\f]/.test(child.data)) continue;
         range.selectNodeContents(child);
         const block = blockOf(el);
         for (const r of range.getClientRects()) {
@@ -307,11 +309,15 @@ function partsOf(doc: PMNode): Part[] {
   return parts;
 }
 
+/** An empty line: the export gives it a line's height (`withBlankLines`). */
+const isBlank = (part: Part) => part.nodes.length === 1 && part.nodes[0].type.name === 'paragraph' && !part.nodes[0].childCount;
+
 const mdOf = new WeakMap<PMNode, string>();
 const htmlOf = new Map<string, Promise<string>>();
 
 /** A part of the note as the export draws it. Kept per block: typing changes one block at a time. */
 function partHtml(editor: Editor, part: Part) {
+  if (isBlank(part)) return Promise.resolve(BLANK_LINE);
   const write = (nodes: PMNode[]) => editor.markdown?.serialize({ type: 'doc', content: nodes.map((n) => n.toJSON()) }) ?? '';
   let md = part.nodes.length > 1 ? write(part.nodes) : mdOf.get(part.nodes[0]);
   if (md === undefined) mdOf.set(part.nodes[0], md = write(part.nodes));
@@ -351,7 +357,11 @@ function sheetOf(width: number) {
 
 /** The note's page breaks for this paper. Only the parts that changed since the last time are drawn again. */
 export async function noteBreaks(editor: Editor, paper: Paper): Promise<Break[]> {
-  const htmls = await Promise.all(partsOf(editor.state.doc).map((part) => partHtml(editor, part)));
+  const parts = partsOf(editor.state.doc);
+  // Empty lines at the note's start and end are not printed.
+  const first = parts.findIndex((part) => !isBlank(part));
+  const last = parts.length - [...parts].reverse().findIndex((part) => !isBlank(part));
+  const htmls = await Promise.all(parts.map((part, i) => (i < first || i >= last ? '' : partHtml(editor, part))));
   let page = pageBox(paper);
   const box = sheetOf(page.w);
   while (box.children.length > htmls.length) box.lastElementChild!.remove();

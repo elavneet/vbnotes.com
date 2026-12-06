@@ -31,8 +31,11 @@ export function PageBreaks({ editor, scroll }: { editor: Editor | null; scroll: 
         setLines((was) => (was.length === next.length && was.every((l, i) => l.top === next[i].top) ? was : next));
       });
     };
+    // How many blocks the note had when its pages were worked out.
+    let blocks = -1;
     const measure = () => {
       const mine = ++run;
+      blocks = editor.state.doc.childCount;
       void noteBreaks(editor, paper).then((found) => {
         if (!live || mine !== run) return;
         breaks = found;
@@ -40,8 +43,11 @@ export function PageBreaks({ editor, scroll }: { editor: Editor | null; scroll: 
       }, () => {});
     };
     const changed = () => {
-      place();
       clearTimeout(timer);
+      // A block more or fewer (a new line, a deleted one): the breaks name blocks by number, so
+      // the old ones would jump to the block next door. Work them out at once.
+      if (editor.state.doc.childCount !== blocks) { measure(); return; }
+      place();
       timer = setTimeout(measure, 400);
     };
     measure();

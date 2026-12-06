@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify';
-import { marked } from 'marked';
 import { save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
+import { withBlankLines } from '@/utils/blankLines';
 import { api } from './api';
 import { fileUrl } from './host';
 import { openEditor } from './NoteEditor';
@@ -70,7 +70,7 @@ let diagrams = 0;
 
 /** The note as HTML: GitHub-style markdown, pictures from `src`, Mermaid drawn in its light theme. */
 export async function noteHtml(md: string, src: (path: string) => string) {
-  const doc = new DOMParser().parseFromString(DOMPurify.sanitize(marked.parse(md, { async: false, gfm: true, breaks: true })), 'text/html');
+  const doc = new DOMParser().parseFromString(DOMPurify.sanitize(withBlankLines(md, { gfm: true, breaks: true })), 'text/html');
   doc.querySelectorAll('img').forEach((img) => img.setAttribute('src', src(img.getAttribute('src') ?? '')));
   for (const code of doc.querySelectorAll('pre > code.language-mermaid')) {
     try {
